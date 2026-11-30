@@ -220,3 +220,57 @@ impl QuantumPllPredictor {
         self.hits.wrapping_mul(10000) / total
     }
 }
+
+/// Универсальный кросс-платформенный координатор квантовой сетки (p = n * p_1)
+/// для согласованной работы модулей на любом железе без взаимного вытеснения кэша.
+#[repr(C)]
+#[derive(Copy, Clone, Debug)]
+pub struct SystemQuantumGrid {
+    pub p1: u64,
+    pub slot_quantum: u64,
+    pub total_slots: u64,
+    pub lane_stride: usize,
+}
+
+impl SystemQuantumGrid {
+    /// Автоматическая инициализация под текущее железо на базе калибровки кристалла
+    #[inline(always)]
+    pub fn auto_init(total_slots: u64) -> Self {
+        let prof = CrystalProfile::calibrate();
+        let slots = if total_slots == 0 { 1 } else { total_slots };
+        // Размер одного системного слота = 32 базовых квантовых окна кристалла
+        let slot_q = prof.q_limit.wrapping_mul(32);
+        Self {
+            p1: prof.q_step,
+            slot_quantum: if slot_q == 0 { 64 } else { slot_q },
+            total_slots: slots,
+            lane_stride: 64, // Универсальная гранулярность кэш-линии (x86_64 / ARM64 / RISC-V)
+        }
+    }
+
+    /// Возвращает текущий активный слот в единой квантовой сетке системы
+    #[inline(always)]
+    pub fn current_slot(&self) -> u64 {
+        let now = read_quantum_cycles();
+        (now / self.slot_quantum) % self.total_slots
+    }
+
+    /// Смещение выделенной непересекающейся полосы кэша для модуля (без конфликта сетов)
+    #[inline(always)]
+    pub const fn module_cache_offset(&self, module_id: usize) -> usize {
+        (module_id & 31) * self.lane_stride
+    }
+
+    /// Синхронизация входа модуля строго в начало своего квантового слота
+    #[inline(always)]
+    pub fn wait_my_slot(&self, my_slot: u64) -> u64 {
+        let target = my_slot % self.total_slots;
+        loop {
+            let now = read_quantum_cycles();
+            if (now / self.slot_quantum) % self.total_slots == target {
+                return sync_quantum_edge();
+            }
+            core::hint::spin_loop();
+        }
+    }
+}
