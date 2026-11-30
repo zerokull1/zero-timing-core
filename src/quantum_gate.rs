@@ -162,6 +162,8 @@ pub unsafe fn prefetch_l1_line(ptr: *const u8) {
 pub struct QuantumPllPredictor {
     pub p1: u64,
     pub n_target: u64,
+    pub hits: u64,
+    pub misses: u64,
     pub phase_locked: u8,
 }
 
@@ -172,6 +174,8 @@ impl QuantumPllPredictor {
         Self {
             p1: step,
             n_target: (prof.q_limit / step) + 4,
+            hits: 0,
+            misses: 0,
             phase_locked: 1,
         }
     }
@@ -191,12 +195,28 @@ impl QuantumPllPredictor {
         sync_quantum_edge()
     }
 
+    /// Честная фиксация кванта: учитывает как попадание, так и срыв в общем знаменателе
     #[inline(always)]
     pub fn commit_quantum(&mut self, delta: u64) -> u64 {
-        if delta > self.n_target.wrapping_mul(self.p1) {
+        let limit = self.n_target.wrapping_mul(self.p1);
+        let miss = limit.wrapping_sub(delta) >> 63; // 1 если delta > limit, иначе 0
+        let hit = 1 ^ miss;
+        self.hits = self.hits.wrapping_add(hit);
+        self.misses = self.misses.wrapping_add(miss);
+        self.phase_locked = (hit as u8) & self.phase_locked;
+        if miss == 1 {
             self.phase_locked = 0;
-            return 0;
         }
-        1
+        hit
+    }
+
+    /// Честная точность в базисных пунктах (0..=10000, где 10000 = 100.00%)
+    #[inline(always)]
+    pub const fn honest_rate_bps(&self) -> u64 {
+        let total = self.hits.wrapping_add(self.misses);
+        if total == 0 {
+            return 10000;
+        }
+        self.hits.wrapping_mul(10000) / total
     }
 }
