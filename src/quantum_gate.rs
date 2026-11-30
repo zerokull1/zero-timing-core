@@ -261,13 +261,16 @@ impl SystemQuantumGrid {
         (module_id & 31) * self.lane_stride
     }
 
-    /// Синхронизация входа модуля строго в начало своего квантового слота
+    /// Синхронизация входа модуля строго в свежую первую четверть своего квантового слота (Guard Band)
     #[inline(always)]
     pub fn wait_my_slot(&self, my_slot: u64) -> u64 {
         let target = my_slot % self.total_slots;
+        let fresh_window = self.slot_quantum >> 2;
         loop {
             let now = read_quantum_cycles();
-            if (now / self.slot_quantum) % self.total_slots == target {
+            let slot_id = (now / self.slot_quantum) % self.total_slots;
+            let phase_in_slot = now % self.slot_quantum;
+            if slot_id == target && phase_in_slot <= fresh_window {
                 return sync_quantum_edge();
             }
             core::hint::spin_loop();
