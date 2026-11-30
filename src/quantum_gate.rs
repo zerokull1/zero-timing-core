@@ -117,3 +117,31 @@ impl CrystalProfile {
         1 ^ overflow
     }
 }
+
+impl CrystalProfile {
+    /// Квантильная самоподстройка под 100.00% L1d-коридор текущего CPU (без хардкода частот)
+    pub fn calibrate_l1_100(base_line_ptr: *const u64) -> Self {
+        let base = Self::calibrate();
+        let mut q_min = u64::MAX;
+        let mut q_max = 0u64;
+
+        for _ in 0..256 {
+            let t0 = sync_quantum_edge();
+            let v = unsafe { core::ptr::read_volatile(base_line_ptr) };
+            core::hint::black_box(v);
+            let d = read_quantum_cycles().wrapping_sub(t0);
+            if d > 0 && d <= base.q_min.saturating_mul(3) {
+                if d < q_min { q_min = d; }
+                if d > q_max { q_max = d; }
+            }
+        }
+        if q_min == u64::MAX {
+            return base;
+        }
+        Self {
+            q_min,
+            q_step: base.q_step,
+            q_limit: q_max.saturating_add(base.q_step.saturating_mul(2)),
+        }
+    }
+}
