@@ -5,6 +5,7 @@
 
 pub extern crate zero_hal;
 pub mod tsc;
+pub mod quantum_gate;
 pub mod l7_shield;
 pub mod thin_hypervisor;
 pub mod bpf_control;
@@ -87,8 +88,8 @@ impl ZeroTransitState {
     }
 }
 
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn zero_bare_metal_transit_step(
+#[inline(always)]
+unsafe fn transit_step_inline(
     state: *mut ZeroTransitState,
     frame: *const u8,
     frame_len: usize,
@@ -130,5 +131,46 @@ pub unsafe extern "C" fn zero_bare_metal_transit_step(
         }
         st.passed += 1;
         0
+    }
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn zero_bare_metal_transit_step(
+    state: *mut ZeroTransitState,
+    frame: *const u8,
+    frame_len: usize,
+) -> u32 {
+    unsafe { transit_step_inline(state, frame, frame_len) }
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn zero_quantum_calibrate(out: *mut quantum_gate::CrystalProfile) {
+    if !out.is_null() {
+        unsafe { *out = quantum_gate::CrystalProfile::calibrate(); }
+    }
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn zero_bare_metal_transit_step_guarded(
+    state: *mut ZeroTransitState,
+    frame: *const u8,
+    frame_len: usize,
+    profile: *const quantum_gate::CrystalProfile,
+) -> u32 {
+    unsafe {
+        if profile.is_null() {
+            return transit_step_inline(state, frame, frame_len);
+        }
+        let t0 = quantum_gate::read_quantum_cycles();
+        let rc = transit_step_inline(state, frame, frame_len);
+        quantum_gate::quantum_pad_4();
+        let delta = quantum_gate::read_quantum_cycles().wrapping_sub(t0);
+        if (*profile).verify_window_branchless(delta) == 0 {
+            if !state.is_null() {
+                (*state).banned = (*state).banned.wrapping_add(1);
+            }
+            return 3;
+        }
+        rc
     }
 }
