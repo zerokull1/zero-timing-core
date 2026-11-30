@@ -19,12 +19,12 @@ l7 = l7.replace("#[no_mangle]\n", "").replace("#[unsafe(no_mangle)]\n", "")
 open(f"{tmp}/l7_shield.rs", "w").write(l7)
 
 qg = open(f"{root}/src/quantum_gate.rs").read()
-qg = qg.replace("pub fn calibrate()", "#[inline(always)]\n    pub fn calibrate()")
+qg = qg.replace("pub fn calibrate()", "#[inline(always)]\n    pub fn calibrate()").replace("pub fn calibrate_l1_100(", "#[inline(always)]\n    pub fn calibrate_l1_100(")
 open(f"{tmp}/quantum_gate.rs", "w").write(qg)
 
 src = open(f"{root}/src/lib.rs").read()
 fn_part = src[src.index("#[repr(C, align(64))]\npub struct ZeroTransitState"):]
-for fn_name in ("zero_bare_metal_transit_step(", "zero_quantum_calibrate(", "zero_bare_metal_transit_step_guarded("):
+for fn_name in ("zero_bare_metal_transit_step(", "zero_quantum_calibrate(", "zero_quantum_pll_init(", "zero_bare_metal_transit_step_pll("):
     fn_part = fn_part.replace(
         f"#[unsafe(no_mangle)]\npub unsafe extern \"C\" fn {fn_name}",
         f"#[unsafe(no_mangle)]\n#[unsafe(link_section = \".text.zero_transit_bundle\")]\npub unsafe extern \"C\" fn {fn_name}"
@@ -42,6 +42,6 @@ if readelf -r "$TMP_DIR/bundle.o" | grep -A 16 "zero_transit_bundle" | grep -q "
 fi
 
 objcopy -O binary --only-section=.text.zero_transit_bundle "$TMP_DIR/bundle.o" "$OUT_PATH"
-nm -S --size-sort "$TMP_DIR/bundle.o" | grep -E "zero_bare_metal_transit_step|zero_quantum_calibrate"
+nm -S --size-sort "$TMP_DIR/bundle.o" | grep -E "zero_bare_metal_transit_step|zero_quantum_calibrate|zero_quantum_pll_init"
 stat -c "Bundle total bytes: %s / 16384 L1i" "$OUT_PATH"
 sha256sum "$OUT_PATH"

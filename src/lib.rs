@@ -174,3 +174,45 @@ pub unsafe extern "C" fn zero_bare_metal_transit_step_guarded(
         rc
     }
 }
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn zero_quantum_pll_init(
+    pll_out: *mut quantum_gate::QuantumPllPredictor,
+    sample_ptr: *const u64,
+) {
+    if !pll_out.is_null() {
+        let prof = if sample_ptr.is_null() {
+            quantum_gate::CrystalProfile::calibrate()
+        } else {
+            quantum_gate::CrystalProfile::calibrate_l1_100(sample_ptr)
+        };
+        let mut pll = quantum_gate::QuantumPllPredictor::new(&prof);
+        pll.n_target = pll.n_target.wrapping_add(32);
+        unsafe { *pll_out = pll; }
+    }
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn zero_bare_metal_transit_step_pll(
+    state: *mut ZeroTransitState,
+    frame: *const u8,
+    frame_len: usize,
+    pll: *mut quantum_gate::QuantumPllPredictor,
+) -> u32 {
+    unsafe {
+        if pll.is_null() {
+            return transit_step_inline(state, frame, frame_len);
+        }
+        let t0 = (*pll).prepare_phase(state as *const u8, frame);
+        let rc = transit_step_inline(state, frame, frame_len);
+        quantum_gate::quantum_pad_4();
+        let delta = quantum_gate::read_quantum_cycles().wrapping_sub(t0);
+        if (*pll).commit_quantum(delta) == 0 {
+            if !state.is_null() {
+                (*state).banned = (*state).banned.wrapping_add(1);
+            }
+            return 3;
+        }
+        rc
+    }
+}

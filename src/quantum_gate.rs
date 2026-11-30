@@ -106,7 +106,7 @@ impl CrystalProfile {
         }
 
         let q_step = if step_gcd == 0 || step_gcd > q_min { 1 } else { step_gcd };
-        let q_limit = q_min.saturating_add(q_step.saturating_mul(4));
+        let q_limit = q_min.wrapping_add(q_step.wrapping_mul(4));
 
         Self { q_min, q_step, q_limit }
     }
@@ -130,7 +130,7 @@ impl CrystalProfile {
             let v = unsafe { core::ptr::read_volatile(base_line_ptr) };
             core::hint::black_box(v);
             let d = read_quantum_cycles().wrapping_sub(t0);
-            if d > 0 && d <= base.q_min.saturating_mul(3) {
+            if d > 0 && d <= base.q_min.wrapping_mul(3) {
                 if d < q_min { q_min = d; }
                 if d > q_max { q_max = d; }
             }
@@ -141,7 +141,7 @@ impl CrystalProfile {
         Self {
             q_min,
             q_step: base.q_step,
-            q_limit: q_max.saturating_add(base.q_step.saturating_mul(2)),
+            q_limit: q_max.wrapping_add(base.q_step.wrapping_mul(2)),
         }
     }
 }
@@ -182,7 +182,7 @@ impl QuantumPllPredictor {
             if self.phase_locked == 0 {
                 prefetch_l1_line(cur_ptr);
                 prefetch_l1_line(next_ptr);
-                core::hint::black_box(core::ptr::read_volatile(cur_ptr as *const u64));
+                core::hint::black_box(core::ptr::read_unaligned(cur_ptr as *const u64));
                 self.phase_locked = 1;
             } else {
                 prefetch_l1_line(next_ptr);
@@ -193,8 +193,7 @@ impl QuantumPllPredictor {
 
     #[inline(always)]
     pub fn commit_quantum(&mut self, delta: u64) -> u64 {
-        let n = delta / self.p1;
-        if n > self.n_target {
+        if delta > self.n_target.wrapping_mul(self.p1) {
             self.phase_locked = 0;
             return 0;
         }
