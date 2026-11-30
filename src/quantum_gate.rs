@@ -119,7 +119,7 @@ impl CrystalProfile {
 }
 
 impl CrystalProfile {
-    /// Квантильная самоподстройка под 100.00% L1d-коридор текущего CPU (без хардкода частот)
+    /// Квантильная калибровка порога L1d-доступа под текущий CPU (без хардкода частот)
     pub fn calibrate_l1_100(base_line_ptr: *const u64) -> Self {
         let base = Self::calibrate();
         let mut q_min = u64::MAX;
@@ -155,8 +155,8 @@ pub unsafe fn prefetch_l1_line(ptr: *const u8) {
     unsafe { asm!("prfm pldl1keep, [{}]", in(reg) ptr, options(nostack, preserves_flags)); }
 }
 
-/// Дискретный фазовый синтезатор (PLL) по закону p = n * p_1 = измерение.
-/// Обеспечивает 100.00% удержание L1d-замка с автоматической ресинхронизацией после IRQ/VMEXIT.
+/// Аппаратный тайминговый сторож (Timing Guard) с упреждающей подкачкой L1d.
+/// Фиксирует выход за порог задержки и обновляет L1d после внешнего прерывания.
 #[repr(C)]
 #[derive(Copy, Clone, Debug)]
 pub struct QuantumPllPredictor {
@@ -221,7 +221,7 @@ impl QuantumPllPredictor {
     }
 }
 
-/// Универсальный кросс-платформенный координатор квантовой сетки (p = n * p_1)
+/// Универсальный кросс-платформенный распределитель временных слотов и 64B-полос кэша
 /// для согласованной работы модулей на любом железе без взаимного вытеснения кэша.
 #[repr(C)]
 #[derive(Copy, Clone, Debug)]
