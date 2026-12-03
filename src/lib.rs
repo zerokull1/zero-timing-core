@@ -6,7 +6,6 @@
 pub extern crate zero_hal;
 pub mod tsc;
 pub mod quantum_gate;
-pub mod sr_bga_capsule;
 pub mod l7_shield;
 pub mod thin_hypervisor;
 pub mod bpf_control;
@@ -219,11 +218,3 @@ pub unsafe extern "C" fn zero_bare_metal_transit_step_pll(
 }
 
 
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn zero_srbga_transit_step(
-    frame64: *const u64,
-    depth: u32,
-    verdict_out: *mut sr_bga_capsule::SrBgaTransitVerdict,
-) -> u32 {
-    unsafe { sr_bga_capsule::srbga_verify_frame64_pure(frame64, depth, verdict_out) }
-}
