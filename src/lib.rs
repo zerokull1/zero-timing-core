@@ -217,4 +217,3 @@ pub unsafe extern "C" fn zero_bare_metal_transit_step_pll(
     }
 }
 
-
