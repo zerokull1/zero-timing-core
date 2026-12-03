@@ -39,8 +39,6 @@ flowchart LR
 * **Silicon-Backed Flow & Timing Gates (`src/flow_table.rs`, `src/tsc.rs`):** `Intel AES-NI` (`aesenc`) + `SSE4.2` (`crc32q`) 5-tuple hashing against collision DoS and serialized `lfence + rdtsc` constant-time execution windows (`0.002` cycles side-channel delta).
 * **Cross-Architecture HAL (`zero_hal v1.0.0`):** Zero-dependency hardware abstraction layer compiled cleanly with 0 warnings across **`x86_64`**, **`s390x` (IBM LinuxONE / z15)**, **`aarch64` (ARM64 NEON)**, and **`riscv64gc`**.
 * **Pre-OS Ring `-1` Micro-Hypervisor (`uefi_stage0/`, `src/thin_hypervisor.rs`):** Bare-metal `BOOTX64.EFI` activating `Intel VT-x` (`VMXON`) / `AMD-V` (`SVM`) with 4-level `EPT Execute-Only` (`R=0, W=0, X=1`) page protection prior to OS kernel boot.
-* **Zero-Weight 9D Crystal Resonance Core (`srbga-native`, `Z_7^9` + `8-out-of-16`):** Hardware-verified algebraic resonance engine running with **0 dense LLM weights** (**269.75 MB** across **13 isolated 9D crystals**, **2,766,113 CSR edges**, `1,230 MB` free GDDR5 headroom on `NVIDIA GTX 1050`), distilled from `DeepSeek-R1-Distill-Qwen-32B` (`599,344` `Tier0` logic orbits) + `ArchWiki`, `OSDev`, `Gentoo`, and `StackExchange` (`Unix`, `Security`, `Crypto`, `ReverseEngineering`), delivering up to **24,650.8 tok/s** with **`FP = 0`**.
-* **Algebraic `C_7^k` Shannon Capacity Packing (`srbga-c7-swap`):** Multi-core `(1,2)+(2,3)`-swap & tensor resonator reaching the exact world maximum **alpha(C_7^4) = 108** (`0.482 s`, `Theta(C_7) >= 3.223710`), **alpha(C_7^5) = 324** (`2,401` linear cosets), and **alpha(C_7^9) = 34,992** (`64.4 ms`, `Theta >= 3.198051`, **`FP = 0`**).
 
 ---
 
